@@ -1,0 +1,34 @@
+# Downloads the open-source ZXing barcode reader into lib/ so the iPhone version can scan food barcodes
+# without loading anything from other websites. Run it from the Actions tab, or by changing vendor.txt.
+name: Update barcode scanner library
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [vendor.txt]
+permissions:
+  contents: write
+jobs:
+  vendor:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download ZXing
+        run: |
+          set -e
+          VER=$(tr -d '[:space:]' < vendor.txt)
+          npm pack "@zxing/library@${VER}" --silent
+          mkdir -p z && tar xzf zxing-library-*.tgz -C z
+          ls z/package/umd
+          mkdir -p lib
+          cp z/package/umd/index.min.js lib/zxing.min.js
+          cp z/package/LICENSE lib/zxing-LICENSE.txt
+          echo "@zxing/library ${VER}" > lib/zxing-VERSION.txt
+          rm -rf z zxing-library-*.tgz
+      - name: Commit
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add lib
+          git diff --cached --quiet || git commit -m "Update barcode scanner library"
+          git push
